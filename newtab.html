@@ -210,17 +210,31 @@
     <div id="modalRoot"></div>
     <script>
         // --- Data Model ---
-        const NEWS_SOURCE_KEY   = 'newsApiSource';
+        const DEFAULT_NEWS_API  = 'newsapi.org';
         const NEWS_DETAILS_KEY  = 'newsDetails';
         const NEWS_STORAGE_KEY  = 'newsArticles';
         const SITES_STORAGE_KEY = 'favoriteSites';
 
         const newsDetails = {
+            getSelectedNewsSource: () => {
+                return newsDetails.get('activeSource') || DEFAULT_NEWS_API;
+            },
+            setSelectedNewsSource: src => {
+                if (newsApiAdapters[src]) {
+                    newsDetails.set('activeSource', src);
+                }
+            },
             get: (key) => {
                 try {
                     const config = JSON.parse(localStorage.getItem(NEWS_DETAILS_KEY)) || {};
-                    if (typeof config === 'object' && config.hasOwnProperty(getSelectedNewsSource())) {
-                        const details = config[getSelectedNewsSource()];
+                    // For 'activeSource', just return the value
+                    if (key === 'activeSource') {
+                        return config.activeSource || DEFAULT_NEWS_API;
+                    }
+                    // Otherwise, get details for the active source
+                    const activeSource = config.activeSource || DEFAULT_NEWS_API;
+                    if (typeof config === 'object' && config.hasOwnProperty(activeSource)) {
+                        const details = config[activeSource];
                         return details[key];
                     }
                 } catch {
@@ -229,20 +243,29 @@
                 return null;
             },
             set: (key, value) => {
-                let details = newsDetails.get(key);
-                if (!details || typeof details !== 'object') {
-                    details = {};
+                let config = {};
+                try {
+                    config = JSON.parse(localStorage.getItem(NEWS_DETAILS_KEY)) || {};
+                } catch {}
+                if (key === 'activeSource') {
+                    config.activeSource = value;
+                    localStorage.setItem(NEWS_DETAILS_KEY, JSON.stringify(config));
+                    return;
                 }
-                if (!details.hasOwnProperty(getSelectedNewsSource())) {
-                    details[getSelectedNewsSource()] = {};
+                const activeSource = config.activeSource || DEFAULT_NEWS_API;
+                if (!config.hasOwnProperty(activeSource)) {
+                    config[activeSource] = {};
                 }
-                details[getSelectedNewsSource()][key] = value;
-                localStorage.setItem(NEWS_DETAILS_KEY, JSON.stringify(details));
+                config[activeSource][key] = value;
+                localStorage.setItem(NEWS_DETAILS_KEY, JSON.stringify(config));
             }
         };
 
         // --- News API adapters ---
         const newsApiAdapters = {
+            getActiveAdapter: () => {
+                return newsApiAdapters[newsDetails.get('activeSource') || DEFAULT_NEWS_API];
+            },
             'newsapi.org': {
                 isValid: () => {
                     const key = newsDetails.get('apiKey') || '';
@@ -279,17 +302,6 @@
                 }
             },
         };
-
-        // Helper to get/set selected news source
-        function getSelectedNewsSource() {
-            const src = localStorage.getItem(NEWS_SOURCE_KEY);
-            return src && newsApiAdapters[src] ? src : 'newsapi.org';
-        }
-        function setSelectedNewsSource(src) {
-            if (newsApiAdapters[src]) {
-                localStorage.setItem(NEWS_SOURCE_KEY, src);
-            }
-        }
 
         function debounce(func, delay) {
             let timer;
@@ -445,8 +457,7 @@
         }
 
         function saveNewsArticles(rawArticles) {
-
-            const adapter = newsApiAdapters[getSelectedNewsSource()];
+            const adapter = newsApiAdapters.getActiveAdapter();
             const articles = adapter.parseResponse(rawArticles);
 
             localStorage.setItem(NEWS_STORAGE_KEY, JSON.stringify({
@@ -499,17 +510,7 @@
             };
 
             function fetchAndRenderNews(forceFetch = false) {
-                // Use selected news source
-                const selectedSource = getSelectedNewsSource();
-
-                if (!selectedSource || !newsApiAdapters.hasOwnProperty(selectedSource)) {
-                    showInvalidNewsApiInterface('Please select a valid news source in settings.');
-                    setSpinning(false);
-                    return;
-                }
-
-                var newsApiAdapter = newsApiAdapters[selectedSource];
-
+                var newsApiAdapter = newsApiAdapters.getActiveAdapter();
                 if (!newsApiAdapter.isValid()) {
                     showInvalidNewsApiInterface();
                     setSpinning(false);
@@ -685,7 +686,7 @@
                     newsResolve(cached.articles);
                 } else {
                     setSpinning(true);
-                    const url = newsApiAdapters[selectedSource].url();
+                    const url = newsApiAdapters.getActiveAdapter().url();
                     const proxiedUrl = 'https://corsproxy.io/?' + encodeURIComponent(url);
                     fetch(proxiedUrl)
                         .then(response => response.json())
@@ -930,7 +931,7 @@
             const modalRoot = document.getElementById('modalRoot');
             // Dropdown for news sources
             const sources = Object.keys(newsApiAdapters);
-            const selectedSource = getSelectedNewsSource();
+            const selectedSource = newsDetails.getSelectedNewsSource();
             const optionsHtml = sources.map(src =>
                 `<option value="${src}"${src === selectedSource ? ' selected' : ''}>${src}</option>`
             ).join('');
@@ -978,7 +979,7 @@
                 if (e) e.preventDefault();
                 const key = document.getElementById('apiKeyInput').value.trim();
                 const src = document.getElementById('newsSourceSelect').value;
-                setSelectedNewsSource(src);
+                newsDetails.setSelectedNewsSource(src); // now sets in newsDetails
                 newsDetails.set('apiKey', key);
                 modalRoot.innerHTML = '';
                 window.removeEventListener('keydown', escHandler);
