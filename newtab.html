@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Ccircle%20cx%3D%2232%22%20cy%3D%2232%22%20r%3D%2230%22%20fill%3D%22%23fff%22%2F%3E%3Cpath%20fill%3D%22%23000%22%20d%3D%22M32%206%206%2028h52z%22%2F%3E%3Cpath%20fill%3D%22%23000%22%20d%3D%22M14%2022h36v30H14z%22%2F%3E%3Cpath%20fill%3D%22%23fff%22%20d%3D%22M28%2036h8v17h-8zM18%2034h7v7h-7z%22%2F%3E%3C%2Fsvg%3E">
     <title>New Tab</title>
-
     <style>
         body {
             background: #000;
@@ -213,6 +213,8 @@
         const DEFAULT_NEWS_API  = 'newsapi.org';
         const NEWS_DETAILS_KEY  = 'newsDetails';
         const NEWS_STORAGE_KEY  = 'newsArticles';
+        const DEFAULT_PROXY_API = 'api.codetabs.com';
+        const PROXY_DETAILS_KEY = 'proxyDetails';
         const SITES_STORAGE_KEY = 'favoriteSites';
 
         const newsDetails = {
@@ -220,11 +222,11 @@
                 return newsDetails.get('activeSource') || DEFAULT_NEWS_API;
             },
             setSelectedNewsSource: src => {
-                if (newsApiAdapters[src]) {
+                if (newsApiAdapters.adapters[src]) {
                     newsDetails.set('activeSource', src);
                 }
             },
-            get: (key) => {
+            get: (key, service) => {
                 try {
                     const config = JSON.parse(localStorage.getItem(NEWS_DETAILS_KEY)) || {};
                     // For 'activeSource', just return the value
@@ -232,7 +234,7 @@
                         return config.activeSource || DEFAULT_NEWS_API;
                     }
                     // Otherwise, get details for the active source
-                    const activeSource = config.activeSource || DEFAULT_NEWS_API;
+                    const activeSource = service || config.activeSource || DEFAULT_NEWS_API;
                     if (typeof config === 'object' && config.hasOwnProperty(activeSource)) {
                         const details = config[activeSource];
                         return details[key];
@@ -242,7 +244,7 @@
                 }
                 return null;
             },
-            set: (key, value) => {
+            set: (key, value, service) => {
                 let config = {};
                 try {
                     config = JSON.parse(localStorage.getItem(NEWS_DETAILS_KEY)) || {};
@@ -252,7 +254,7 @@
                     localStorage.setItem(NEWS_DETAILS_KEY, JSON.stringify(config));
                     return;
                 }
-                const activeSource = config.activeSource || DEFAULT_NEWS_API;
+                const activeSource = service || config.activeSource || DEFAULT_NEWS_API;
                 if (!config.hasOwnProperty(activeSource)) {
                     config[activeSource] = {};
                 }
@@ -261,45 +263,274 @@
             }
         };
 
+        function buildProxyResponse(content, proxyRes, extraHeaders = {}) {
+            const headers = {};
+            try { proxyRes.headers.forEach((value, key) => headers[key] = value); } catch {}
+            Object.assign(headers, extraHeaders);
+
+            if (!headers['content-type'] && content && (content[0] === '{' || content[0] === '[')) {
+                headers['content-type'] = 'application/json';
+            }
+
+            return new Response(content, {
+                status: proxyRes.status,
+                statusText: proxyRes.statusText,
+                headers
+            });
+        }
+
+        // --- Proxy adapters ---
+        const proxyAdapters = {
+            setActiveProxy: proxy => {
+                localStorage.setItem(PROXY_DETAILS_KEY, JSON.stringify({ activeProxy: proxy }));
+            },
+            getActiveProxy: () => {
+                const proxyDetails = localStorage.getItem(PROXY_DETAILS_KEY) || '{}';
+                const activeProxy = JSON.parse(proxyDetails).activeProxy || DEFAULT_PROXY_API;
+                return proxyAdapters[activeProxy] || proxyAdapters[DEFAULT_PROXY_API] || proxyAdapters.none;
+            },
+
+            fetch: async (url) => {
+                // Try the active proxy first, then fall back to others with timeouts
+                const timeoutMs = 8000;
+
+                function timeoutPromise(ms, msg) {
+                    return new Promise((_, reject) => setTimeout(() => reject(new Error(msg)), ms));
+                }
+
+                function buildProxyFetch(proxyKey, targetUrl) {
+                    if (proxyKey === 'none') return () => fetch(targetUrl);
+                    const adapter = proxyAdapters[proxyKey];
+                    if (!adapter || typeof adapter.fetch !== 'function') return null;
+                    return () => adapter.fetch(targetUrl);
+                }
+
+                const active = (function() {
+                    try {
+                        const pd = JSON.parse(localStorage.getItem(PROXY_DETAILS_KEY) || '{}') || {};
+                        return pd.activeProxy || DEFAULT_PROXY_API;
+                    } catch { return DEFAULT_PROXY_API; }
+                })();
+
+                const proxyKeys = Object.keys(proxyAdapters).filter(k => typeof proxyAdapters[k] === 'object');
+                // prefer active first, then remaining
+                const ordered = [active].concat(proxyKeys.filter(k => k !== active));
+
+                for (const key of ordered) {
+                    const fn = buildProxyFetch(key, url);
+                    if (!fn) continue;
+                    try {
+                        const res = await Promise.race([fn(), timeoutPromise(timeoutMs, 'Proxy timeout')]);
+                        if (res && (res.ok || res.status === 200 || res.status === 201)) return res;
+                    } catch (err) {
+                        // Continue to next proxy on error
+                        console.warn('Proxy', key, 'failed:', err && err.message ? err.message : err);
+                        continue;
+                    }
+                }
+
+                // Last resort: try direct fetch with timeout
+                try {
+                    const direct = await Promise.race([fetch(url), timeoutPromise(timeoutMs, 'Direct fetch timeout')]);
+                    return direct;
+                } catch (err) {
+                    // propagate the last error
+                    throw new Error('All proxy attempts failed: ' + (err && err.message ? err.message : err));
+                }
+            },
+
+            'none': {
+                fetch: async (url) => {
+                    return fetch(url);
+                }
+            },
+            'api.allorigins.win/get': {
+                fetch: async (url) => {
+                    const proxyRes = await fetch('https://api.allorigins.win/get?url=' + encodeURIComponent(url));
+                    const data = await proxyRes.json();
+                    return buildProxyResponse(data.contents || '', proxyRes);
+                }
+            },
+            'api.codetabs.com': {
+                fetch: async (url) => {
+                    return fetch('https://api.codetabs.com/v1/proxy?quest=' + encodeURIComponent(url));
+                }
+            },
+            'r.jina.ai': {
+                fetch: async (url) => {
+                    try {
+                        const stripped = url.replace(/^https?:\/\//, '');
+                        const proxyRes = await fetch('https://r.jina.ai/http://' + stripped);
+                        const text = await proxyRes.text();
+
+                        // If the proxy wraps content like "Markdown Content: <actual>" extract everything after it
+                        const marker = 'Markdown Content:';
+                        let content = text;
+                        const idx = text.indexOf(marker);
+                        if (idx !== -1) {
+                            content = text.slice(idx + marker.length).trim();
+                        }
+
+                        // Preserve headers from proxy where possible, but don't assume JSON
+                        let hdrs = {};
+                        try { proxyRes.headers.forEach((v,k) => hdrs[k] = v); } catch {}
+
+                        // If extracted content starts with JSON tokens, hint content-type to JSON for callers
+                        if (content && (content[0] === '{' || content[0] === '[')) {
+                            hdrs['content-type'] = hdrs['content-type'] || 'application/json';
+                        }
+
+                        return buildProxyResponse(content, proxyRes, hdrs);
+                    } catch (e) {
+                        console.warn('r.jina.ai adapter failed, returning empty Response:', e && e.message ? e.message : e);
+                        return new Response('', { status: 502, statusText: 'Proxy error' });
+                    }
+                }
+            }
+        };
+
         // --- News API adapters ---
         const newsApiAdapters = {
-            getActiveAdapter: () => {
-                return newsApiAdapters[newsDetails.get('activeSource') || DEFAULT_NEWS_API];
+            getAdapters: () => {
             },
-            'newsapi.org': {
-                isValid: () => {
-                    const key = newsDetails.get('apiKey') || '';
-                    if (!key || key.trim().length === 0) {
-                        return false;
-                    }
-                    return true;
-                },
-                url: () => {
-                    const apiKey = newsDetails.get('apiKey') || '';
-                    const newsApiUrl = `https://newsapi.org/v2/top-headlines?country=us&apiKey=${apiKey}`;
-                    return newsApiUrl;
-                },
-                parseResponse: (data) => {
-
-                    if (!Array.isArray(data)) return [];
-                    const articles = data.map(article => {
-
-                        let titleTokens = (article.title || '').split('-');
-                        titleTokens.pop();
-                        const title = titleTokens.join('-').trim();
-
-                        return {
-                            url: article.url || '',
-                            image: article.urlToImage || '',
-                            title: title,
-                            preview: article.description || '',
-                            source: (article.source && article.source.name) ? article.source.name : '',
-                            published: article.publishedAt || ''
+            getActiveAdapter: () => {
+                return newsApiAdapters.adapters[newsDetails.get('activeSource') || DEFAULT_NEWS_API];
+            },
+            adapters: {
+                'newsapi.org': {
+                    isValid: () => {
+                        const key = newsDetails.get('apiKey') || '';
+                        if (!key || key.trim().length === 0) {
+                            return false;
                         }
-                    });
+                        return true;
+                    },
+                    url: () => {
+                        const apiKey = newsDetails.get('apiKey') || '';
+                        const newsApiUrl = `https://newsapi.org/v2/top-headlines?country=us&apiKey=${apiKey}`;
+                        return newsApiUrl;
+                    },
+                    fetch: async () => {
+                        try {
+                            if (!newsApiAdapters.adapters['newsapi.org'].isValid()) {
+                                throw new Error('invalid_api_key');
+                            }
+                            const url = newsApiAdapters.adapters['newsapi.org'].url();
+                            // Use the active proxy adapter to fetch the content
+                            const proxy = proxyAdapters.getActiveProxy();
+                            const res = await proxy.fetch(url);
 
-                    return articles;
-                }
+                            const text = await res.text();
+
+                            // Try to parse JSON out of the response text. Accept wrapped content.
+                            let data = null;
+                            try {
+                                data = JSON.parse(text);
+                            } catch (e) {
+                                data = getErrorPayload('Error parsing response from newsapi.org proxy: ' + (e && e.message ? e.message : e));
+                            }
+
+                            if (!data) {
+                                console.warn('newsapi.org adapter: invalid/non-JSON response from proxy');
+                                return [];
+                            }
+
+                            // Propagate API-level errors (eg apiKeyInvalid)
+                            if (data && data.status === 'error' && data.code) {
+                                const payload = getErrorPayload(data.message || 'API error');
+                                payload.code = data.code;
+                                return payload;
+                            }
+
+                            const rawArticles = data.articles || [];
+                            return newsApiAdapters.adapters['newsapi.org'].parseResponse(rawArticles);
+                        } catch (err) {
+                            // Only rethrow API-key related errors so UI can prompt for key
+                            if (err && (err.code === 'apiKeyInvalid' || err.message === 'invalid_api_key')) {
+                                const payload = getErrorPayload(err.message || 'Invalid API key');
+                                payload.code = err.code || 'apiKeyInvalid';
+                                return payload;
+                            }
+                            console.warn('newsapi.org adapter.fetch failed, returning error payload:', err && err.message ? err.message : err);
+                            return getErrorPayload('Error fetching news from newsapi.org');
+                        }
+                    },
+                    parseResponse: (data) => {
+
+                        if (!Array.isArray(data)) return [];
+                        const articles = data.map(article => {
+
+                            let titleTokens = (article.title || '').split('-');
+                            titleTokens.pop();
+                            const title = titleTokens.join('-').trim();
+
+                            return {
+                                url: article.url || '',
+                                image: article.urlToImage || '',
+                                title: title,
+                                preview: article.description || '',
+                                source: (article.source && article.source.name) ? article.source.name : '',
+                                published: article.publishedAt || ''
+                            }
+                        });
+
+                        return articles;
+                    }
+                },
+                'newsmock': {
+                    isValid: () => {
+                        const key = newsDetails.get('apiKey') || '';
+                        if (!key || key.trim().length === 0) {
+                            return false;
+                        }
+                        return true;
+                    },
+                    url: () => {
+                        return "https://example.com/mocknewsapi";
+                    },
+                    fetch: async () => {
+                        try {
+                            const url = newsApiAdapters.adapters['newsmock'].url();
+                            const proxy = proxyAdapters.getActiveProxy();
+                            const res = await proxy.fetch(url);
+                            const text = await res.text();
+                            // Try parse JSON or extract
+                            let data = null;
+                            try { data = JSON.parse(text); } catch (e) {
+                                const m = text.match(/(\{[\s\S]*\}|\[[\s\S]*\])/);
+                                if (m && m[0]) {
+                                    try { data = JSON.parse(m[0]); } catch (e2) { /* ignore */ }
+                                }
+                            }
+                            const rawArticles = (data && data.articles) ? data.articles : [];
+                            return newsApiAdapters.adapters['newsmock'].parseResponse(rawArticles);
+                        } catch (err) {
+                            console.warn('newsmock adapter.fetch failed, returning error payload:', err && err.message ? err.message : err);
+                            return getErrorPayload('Error fetching news from newsmock');
+                        }
+                    },
+                    parseResponse: (data) => {
+
+                        if (!Array.isArray(data)) return [];
+                        const articles = data.map(article => {
+
+                            let titleTokens = (article.title || '').split('-');
+                            titleTokens.pop();
+                            const title = titleTokens.join('-').trim();
+
+                            return {
+                                url: article.url || '',
+                                image: article.urlToImage || '',
+                                title: title,
+                                preview: article.description || '',
+                                source: (article.source && article.source.name) ? article.source.name : '',
+                                published: article.publishedAt || ''
+                            }
+                        });
+
+                        return articles;
+                    }
+                },
             },
         };
 
@@ -340,6 +571,11 @@
                 url = 'http://' + url; // Default to http if no scheme
             }
             return url
+        }
+
+        // --- Error payload helper ---
+        function getErrorPayload(errorMessage) {
+            return { errorMessage: String(errorMessage || '') };
         }
 
         // --- Render Grid ---
@@ -458,7 +694,13 @@
 
         function saveNewsArticles(rawArticles) {
             const adapter = newsApiAdapters.getActiveAdapter();
-            const articles = adapter.parseResponse(rawArticles);
+            const articles = Array.isArray(rawArticles) && rawArticles.every(article =>
+                article &&
+                typeof article === 'object' &&
+                ('preview' in article || 'image' in article || 'published' in article)
+            )
+                ? rawArticles
+                : adapter.parseResponse(rawArticles);
 
             localStorage.setItem(NEWS_STORAGE_KEY, JSON.stringify({
                 articles,
@@ -495,6 +737,19 @@
             const refreshSvg = document.getElementById('newsRefreshSvg');
             let isFetching = false;
 
+            function removeNewsFeedback() {
+                newsSection.querySelectorAll('[data-news-feedback="true"]').forEach(node => node.remove());
+            }
+
+            function appendNewsFeedback(html) {
+                removeNewsFeedback();
+                const wrapper = document.createElement('div');
+                wrapper.setAttribute('data-news-feedback', 'true');
+                wrapper.innerHTML = html;
+                newsSection.appendChild(wrapper);
+                return wrapper;
+            }
+
             // Add gear icon click handler
             const settingsIcon = document.getElementById('newsSettingsIcon');
             if (settingsIcon) {
@@ -510,38 +765,47 @@
             };
 
             function fetchAndRenderNews(forceFetch = false) {
-                var newsApiAdapter = newsApiAdapters.getActiveAdapter();
-                if (!newsApiAdapter.isValid()) {
-                    showInvalidNewsApiInterface();
-                    setSpinning(false);
-                    console.error('Selected News API is not valid or missing.');
-                    return;
-                }
-
-                let cached = null;
                 try {
-                    cached = JSON.parse(localStorage.getItem(NEWS_STORAGE_KEY));
-                } catch {}
-                let useCache = false;
-                if (!forceFetch && cached && cached.fetchedAt) {
-                    const ageMs = Date.now() - new Date(cached.fetchedAt).getTime();
-                    const twoHours = 2 * 60 * 60 * 1000;
-                    if (ageMs < twoHours && cached.articles && cached.articles.length > 0) {
-                        useCache = true;
+                    removeNewsFeedback();
+                    var newsApiAdapter = newsApiAdapters.getActiveAdapter();
+                    if (!newsApiAdapter || typeof newsApiAdapter.isValid !== 'function') {
+                        showInvalidNewsApiInterface('Selected news source is not configured correctly.');
+                        setSpinning(false);
+                        console.error('Selected News API adapter is missing or invalid.');
+                        return;
                     }
-                }
+                    if (!newsApiAdapter.isValid()) {
+                        showInvalidNewsApiInterface();
+                        setSpinning(false);
+                        console.error('Selected News API is not valid or missing.');
+                        return;
+                    }
 
-                function renderArticles(articles) {
-                    setSpinning(false);
-                    const container = document.createElement('div');
-                    container.style.display = 'flex';
-                    container.style.flexDirection = 'column';
-                    container.style.gap = '18px';
-                    container.style.marginTop = '18px';
-                    container.style.width = '60vw';
-                    container.style.maxWidth = '900px';
-                    container.style.marginLeft = 'auto';
-                    container.style.marginRight = 'auto';
+                    let cached = null;
+                    try {
+                        cached = JSON.parse(localStorage.getItem(NEWS_STORAGE_KEY));
+                    } catch {}
+                    let useCache = false;
+                    if (!forceFetch && cached && cached.fetchedAt) {
+                        const ageMs = Date.now() - new Date(cached.fetchedAt).getTime();
+                        const twoHours = 2 * 60 * 60 * 1000;
+                        if (ageMs < twoHours && cached.articles && cached.articles.length > 0) {
+                            useCache = true;
+                        }
+                    }
+
+                    function renderArticles(articles) {
+                        setSpinning(false);
+                        removeNewsFeedback();
+                        const container = document.createElement('div');
+                        container.style.display = 'flex';
+                        container.style.flexDirection = 'column';
+                        container.style.gap = '18px';
+                        container.style.marginTop = '18px';
+                        container.style.width = '60vw';
+                        container.style.maxWidth = '900px';
+                        container.style.marginLeft = 'auto';
+                        container.style.marginRight = 'auto';
 
                     function formatAge(publishedAt) {
                         if (!publishedAt) return { display: '', tooltip: '' };
@@ -647,14 +911,14 @@
                     });
 
                     // Remove previous articles if any
-                    while (newsSection.children.length > 1) {
-                        newsSection.removeChild(newsSection.lastChild);
+                        while (newsSection.children.length > 1) {
+                            newsSection.removeChild(newsSection.lastChild);
+                        }
+                        newsSection.appendChild(container);
                     }
-                    newsSection.appendChild(container);
-                }
 
-                function showInvalidNewsApiInterface(message) {
-                    newsSection.innerHTML += `<div style="color:#a00;margin-top:12px;display:flex;flex-direction:column;align-items:center;width:100%;">
+                    function showInvalidNewsApiInterface(message) {
+                        appendNewsFeedback(`<div style="color:#a00;margin-top:12px;display:flex;flex-direction:column;align-items:center;width:100%;">
                         <button id="addApiKeyBtn" style="display:inline-flex;align-items:center;gap:8px;background:#222;color:#fff;border:none;border-radius:6px;padding:10px 18px;font-size:1em;cursor:pointer;box-shadow:0 2px 8px #0006;">
                             <span style="display:inline-flex;align-items:center;">
                                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="gray" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg">
@@ -667,55 +931,64 @@
                         <span style="color:#888;font-size:0.80em;margin-top:8px;text-align:center;display:block;">
                             ${message ? message : `<a href="https://newsapi.org/register" target="_blank" style="color:#b00;text-decoration:underline;">Sign up for a free API key NewsAPI.org</a>`}
                         </span>
-                    </div>`;
-                    setTimeout(() => {
-                        const btn = document.getElementById('addApiKeyBtn');
-                        if (btn) btn.onclick = (e) => {
-                            e.preventDefault();
-                            openNewsApiModal();
-                        };
-                    }, 0);
-                }
+                    </div>`);
+                        setTimeout(() => {
+                            const btn = document.getElementById('addApiKeyBtn');
+                            if (btn) btn.onclick = (e) => {
+                                e.preventDefault();
+                                openNewsApiModal();
+                            };
+                        }, 0);
+                    }
 
-                let newsResolve;
-                let newsPromise = new Promise(resolve => {
-                    newsResolve = resolve;
-                });
+                    let newsResolve;
+                    let newsPromise = new Promise(resolve => {
+                        newsResolve = resolve;
+                    });
 
-                if (useCache) {
-                    newsResolve(cached.articles);
-                } else {
-                    setSpinning(true);
-                    const url = newsApiAdapters.getActiveAdapter().url();
-                    const proxiedUrl = 'https://corsproxy.io/?' + encodeURIComponent(url);
-                    fetch(proxiedUrl)
-                        .then(response => response.json())
-                        .then(data => {
-                            // Handle NewsAPI 401 error with apiKeyInvalid
-                            if (
-                                data &&
-                                data.status === "error" &&
-                                data.code === "apiKeyInvalid" &&
-                                typeof data.message === "string"
-                            ) {
+                    if (useCache) {
+                        newsResolve(cached.articles);
+                    } else {
+                        setSpinning(true);
+                        const adapter = newsApiAdapters.getActiveAdapter();
+                        // Let the news adapter handle fetching via the proxy and normalizing articles
+                        adapter.fetch()
+                            .then(result => {
+                                // Adapter returns either standardized articles array or an error payload { errorMessage }
+                                if (result && typeof result === 'object' && result.errorMessage) {
+                                    setSpinning(false);
+                                    // If adapter included a code indicating API key problems, show config UI
+                                    if (result.code === 'apiKeyInvalid' || result.code === 'invalid_api_key') {
+                                        showInvalidNewsApiInterface(result.errorMessage || 'Invalid API key');
+                                        newsResolve(null);
+                                        return;
+                                    }
+                                    appendNewsFeedback(`<div style="color:#a00;margin-top:12px;">${result.errorMessage}</div>`);
+                                    newsResolve(null);
+                                    return;
+                                }
+
+                                const saved = saveNewsArticles(result || []);
+                                newsResolve(saved);
+                            })
+                            .catch(error => {
                                 setSpinning(false);
-                                showInvalidNewsApiInterface(data.message);
-                                return;
-                            }
-                            const articles = saveNewsArticles(data.articles || []);
-                            newsResolve(articles);
-                        })
-                        .catch(error => {
-                            setSpinning(false);
-                            const message = 'Error fetching news.';
-                            console.error(message, error);
-                            newsSection.innerHTML += `<div style="color:#a00;">${message}</div>`;
-                        });
-                }
+                                const message = 'Error fetching news.';
+                                console.error(message, error);
+                                appendNewsFeedback(`<div style="color:#a00;margin-top:12px;">${message}</div>`);
+                                newsResolve(null);
+                            });
+                    }
 
-                newsPromise.then(articles => {
-                    renderArticles(articles);
-                });
+                    newsPromise.then(articles => {
+                        if (!Array.isArray(articles)) return;
+                        renderArticles(articles);
+                    });
+                } catch (error) {
+                    setSpinning(false);
+                    console.error('renderNews failed:', error);
+                    appendNewsFeedback(`<div style="color:#a00;margin-top:12px;">News settings are still available, but the current news configuration failed to load.</div>`);
+                }
             }
 
             fetchAndRenderNews();
@@ -930,23 +1203,41 @@
         function showNewsApiModal({ title, onSave }) {
             const modalRoot = document.getElementById('modalRoot');
             // Dropdown for news sources
-            const sources = Object.keys(newsApiAdapters);
+            const sources = Object.keys(newsApiAdapters.adapters);
             const selectedSource = newsDetails.getSelectedNewsSource();
             const optionsHtml = sources.map(src =>
                 `<option value="${src}"${src === selectedSource ? ' selected' : ''}>${src}</option>`
             ).join('');
-            const apiKey = newsDetails.get('apiKey') || '';
+            const apiKey = newsDetails.get('apiKey', selectedSource) || '';
+
+            // Proxy dropdown
+            const proxyKeys = Object.keys(proxyAdapters).filter(k => typeof proxyAdapters[k] === 'object');
+            let proxyDetails = {};
+            try {
+                proxyDetails = JSON.parse(localStorage.getItem(PROXY_DETAILS_KEY)) || {};
+            } catch {}
+            const selectedProxy = proxyAdapters[proxyDetails.activeProxy]
+                ? proxyDetails.activeProxy
+                : DEFAULT_PROXY_API;
+            const proxyOptionsHtml = proxyKeys.map(proxy =>
+                `<option value="${proxy}"${proxy === selectedProxy ? ' selected' : ''}>${proxy}</option>`
+            ).join('');
+
             modalRoot.innerHTML = `
                 <div class="modal-bg">
                     <div class="modal">
                         <h2 style="margin-top:0;">${title}</h2>
                         <form id="apiKeyForm">
+                            <label for="proxySelect">Proxy</label>
+                            <select id="proxySelect" style="width:95%;padding:8px;margin-bottom:18px;border-radius:6px;background:#333;color:#fff;font-size:1em;">
+                                ${proxyOptionsHtml}
+                            </select>
                             <label for="newsSourceSelect">News Source</label>
                             <select id="newsSourceSelect" style="width:95%;padding:8px;margin-bottom:18px;border-radius:6px;background:#333;color:#fff;font-size:1em;">
                                 ${optionsHtml}
                             </select>
                             <label>API Key</label>
-                            <input type="text" id="apiKeyInput" value="${apiKey || ''}" autocomplete="off" placeholder="Paste your NewsAPI.org key here">
+                            <input type="text" id="apiKeyInput" value="${apiKey || ''}" autocomplete="off" placeholder="Paste your API key for ${selectedSource}">
                             <div class="actions" style="display:flex;gap:12px;">
                                 <button type="submit" id="saveBtn">Save</button>
                                 <button type="button" id="cancelBtn">Cancel</button>
@@ -975,12 +1266,27 @@
                 modalRoot.innerHTML = '';
                 window.removeEventListener('keydown', escHandler);
             };
+
+            const newsSourceSelect = document.getElementById('newsSourceSelect');
+            const apiKeyInput = document.getElementById('apiKeyInput');
+            if (newsSourceSelect && apiKeyInput) {
+                newsSourceSelect.onchange = () => {
+                    const selected = newsSourceSelect.value;
+                    apiKeyInput.value = newsDetails.get('apiKey', selected) || '';
+                    apiKeyInput.placeholder = `Paste your API key for ${selected}`;
+                    apiKeyInput.focus();
+                    apiKeyInput.select();
+                };
+            }
+
             const saveHandler = async (e) => {
                 if (e) e.preventDefault();
                 const key = document.getElementById('apiKeyInput').value.trim();
                 const src = document.getElementById('newsSourceSelect').value;
-                newsDetails.setSelectedNewsSource(src); // now sets in newsDetails
-                newsDetails.set('apiKey', key);
+                const proxy = document.getElementById('proxySelect').value;
+                newsDetails.setSelectedNewsSource(src);
+                newsDetails.set('apiKey', key, src);
+                proxyAdapters.setActiveProxy(proxy);
                 modalRoot.innerHTML = '';
                 window.removeEventListener('keydown', escHandler);
                 await onSave(key);
