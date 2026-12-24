@@ -735,7 +735,6 @@
 
             const refreshIcon = document.getElementById('newsRefreshIcon');
             const refreshSvg = document.getElementById('newsRefreshSvg');
-            let isFetching = false;
 
             function removeNewsFeedback() {
                 newsSection.querySelectorAll('[data-news-feedback="true"]').forEach(node => node.remove());
@@ -981,7 +980,12 @@
                     }
 
                     newsPromise.then(articles => {
-                        if (!Array.isArray(articles)) return;
+                        if (!Array.isArray(articles)) {
+                            // Always stop the spinner, even if the resolved value
+                            // was null (error) or malformed (bad cache) data.
+                            setSpinning(false);
+                            return;
+                        }
                         renderArticles(articles);
                     });
                 } catch (error) {
