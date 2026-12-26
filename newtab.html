@@ -5,9 +5,40 @@
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Ccircle%20cx%3D%2232%22%20cy%3D%2232%22%20r%3D%2230%22%20fill%3D%22%23fff%22%2F%3E%3Cpath%20fill%3D%22%23000%22%20d%3D%22M32%206%206%2028h52z%22%2F%3E%3Cpath%20fill%3D%22%23000%22%20d%3D%22M14%2022h36v30H14z%22%2F%3E%3Cpath%20fill%3D%22%23fff%22%20d%3D%22M28%2036h8v17h-8zM18%2034h7v7h-7z%22%2F%3E%3C%2Fsvg%3E">
     <title>New Tab</title>
     <style>
+        /* --- Theme Variables --- */
+        :root {
+            --bg-primary: #000;
+            --bg-secondary: #111;
+            --bg-tertiary: #181818;
+            --bg-elevated: #222;
+            --bg-input: #333;
+            --bg-button: #444;
+            --bg-button-hover: #666;
+            --text-primary: #fff;
+            --text-secondary: #aaa;
+            --text-muted: #888;
+            --text-subtle: #444;
+            --color-error: #a00;
+            --color-link: #b00;
+            --border-radius-sm: 6px;
+            --border-radius-md: 8px;
+            --border-radius-lg: 12px;
+            --border-radius-xl: 16px;
+            --focus-ring: #4af;
+            --margin-top-container: 64px;
+            --margin-between-favorites: 64px;
+            --margin-top-news: 48px;
+            --gap-grid: 32px;
+            --bg-cell: #111;
+            --bg-cell-hover: #181818;
+            --bg-drag-over: #222;
+            --padding-cell: 16px 12px 12px 12px;
+            --border-radius-favicon: 16px;
+        }
+
         body {
-            background: #000;
-            color: #fff;
+            background: var(--bg-primary);
+            color: var(--text-primary);
             margin: 0;
             font-family: Helvetica, sans-serif;
             min-height: 100vh;
@@ -17,21 +48,21 @@
             flex-direction: column;
             align-items: center;
             min-height: 100vh;
-            margin-top: 64px;
+            margin-top: var(--margin-top-container);
         }
         #favoritesGrid {
-            margin-bottom: 64px;
+            margin-bottom: var(--margin-between-favorites);
         }
         .grid {
             display: grid;
             grid-template-columns: repeat(6, 1fr);
-            gap: 32px;
-            margin-top: 48px;
+            gap: var(--gap-grid);
+            margin-top: var(--margin-top-news);
         }
         .cell {
-            background: #111;
-            border-radius: 12px;
-            padding: 16px 12px 12px 12px;
+            background: var(--bg-cell);
+            border-radius: var(--border-radius-xl);
+            padding: var(--padding-cell);
             display: flex;
             flex-direction: column;
             align-items: center;
@@ -39,11 +70,11 @@
             width: 128px;
         }
         .cell:hover {
-            background: #181818;
+            background: var(--bg-cell-hover);
         }
         .cell.drag-over {
-            background: #222 !important;
-            outline: 2px dashed #fff;
+            background: var(--bg-drag-over) !important;
+            outline: 2px dashed var(--text-primary);
         }
         .cell.dragging {
             opacity: 0.5;
@@ -52,13 +83,13 @@
         .favicon {
             width: 64px;
             height: 64px;
-            border-radius: 16px;
-            background: #222;
+            border-radius: var(--border-radius-favicon);
+            background: var(--bg-elevated);
             object-fit: contain;
             margin-bottom: 12px;
         }
         .site-name {
-            color: #fff;
+            color: var(--text-primary);
             font-size: 0.8em;
             text-align: center;
             margin-bottom: 4px;
@@ -78,10 +109,10 @@
         }
         .add-btn {
             position: fixed;
-            top: 24px;
+            top: var(--margin-top-container);
             right: 32px;
-            background: #222;
-            color: #fff;
+            background: var(--bg-elevated);
+            color: var(--text-primary);
             border: none;
             border-radius: 50%;
             width: 48px;
@@ -103,11 +134,11 @@
             z-index: 100;
         }
         .modal {
-            background: #222;
+            background: var(--bg-elevated);
             padding: 32px 24px 24px 24px;
-            border-radius: 16px;
+            border-radius: var(--border-radius-xl);
             min-width: 320px;
-            color: #fff;
+            color: var(--text-primary);
             box-shadow: 0 4px 24px #000c;
         }
         .modal label {
@@ -119,10 +150,10 @@
             width: 95%;
             padding: 8px;
             margin-bottom: 18px;
-            border-radius: 6px;
+            border-radius: var(--border-radius-sm);
             border: none;
-            background: #333;
-            color: #fff;
+            background: var(--bg-input);
+            color: var(--text-primary);
             font-size: 1em;
         }
         .modal .actions {
@@ -131,16 +162,16 @@
             gap: 12px;
         }
         .modal button {
-            background: #444;
-            color: #fff;
+            background: var(--bg-button);
+            color: var(--text-primary);
             border: none;
-            border-radius: 6px;
+            border-radius: var(--border-radius-sm);
             padding: 8px 18px;
             font-size: 1em;
             cursor: pointer;
         }
         .modal button:hover {
-            background: #666;
+            background: var(--bg-button-hover);
         }
 
         /* --- New styles for icon selection --- */
@@ -173,27 +204,27 @@
             gap: 18px;
         }
         #iconSelector label {
-            color: #fff;
+            color: var(--text-primary);
         }
         #customIconInput {
             width: 70%;
             padding: 6px;
             border-radius: 6px;
             border: none;
-            background: #333;
-            color: #fff;
+            background: var(--bg-input);
+            color: var(--text-primary);
         }
         #customIconPreview {
             display: inline-block;
             width: 40px;
             height: 40px;
             border-radius: 8px;
-            background: #222;
+            background: var(--bg-elevated);
             overflow: hidden;
             line-height: 40px;
             text-align: center;
             font-size: 2em;
-            color: #a00;
+            color: var(--color-error);
         }
         /* Spin animation for refresh icon */
         @keyframes spin {
@@ -209,32 +240,80 @@
     </div>
     <div id="modalRoot"></div>
     <script>
-        // --- Data Model ---
-        const DEFAULT_NEWS_API  = 'newsapi.org';
-        const NEWS_DETAILS_KEY  = 'newsDetails';
-        const NEWS_STORAGE_KEY  = 'newsArticles';
-        const DEFAULT_PROXY_API = 'api.codetabs.com';
-        const PROXY_DETAILS_KEY = 'proxyDetails';
-        const SITES_STORAGE_KEY = 'favoriteSites';
 
-        const newsDetails = {
-            getSelectedNewsSource: () => {
-                return newsDetails.get('activeSource') || DEFAULT_NEWS_API;
-            },
-            setSelectedNewsSource: src => {
-                if (newsApiAdapters.adapters[src]) {
-                    newsDetails.set('activeSource', src);
-                }
-            },
-            get: (key, service) => {
+        // --- Configuration ---
+        const CONFIG = {
+            DEFAULT_NEWS_API: 'newsapi.org',
+            NEWS_DETAILS_KEY: 'newsDetails',
+            NEWS_STORAGE_KEY: 'newsArticles',
+            DEFAULT_PROXY_API: 'api.codetabs.com',
+            PROXY_DETAILS_KEY: 'proxyDetails',
+            SITES_STORAGE_KEY: 'favoriteSites'
+        };
+
+        // --- Debug Flags ---
+        const DEBUG = false;
+
+        // --- Helper ---
+        function log(msg, ...args) {
+            if (DEBUG) console.log('[DEBUG]', msg, ...args);
+        }
+
+        // --- Testing Hooks ---
+        window.__debug = {
+            DEBUG: DEBUG,
+            log: log
+        };
+
+        /* ============================================================
+           STATE MANAGEMENT
+           ============================================================ */
+
+        // Centralizes all localStorage access behind typed methods.
+        // No other code in this file should touch localStorage directly
+        // (see IMPROVEMENT_PLAN.md, Item 2 — Class-Based State Management).
+        class StateManager {
+            // --- Favorites ---
+            getFavorites() {
                 try {
-                    const config = JSON.parse(localStorage.getItem(NEWS_DETAILS_KEY)) || {};
+                    return JSON.parse(localStorage.getItem(CONFIG.SITES_STORAGE_KEY)) || [];
+                } catch {
+                    return [];
+                }
+            }
+            saveFavorites(sites) {
+                localStorage.setItem(CONFIG.SITES_STORAGE_KEY, JSON.stringify(sites));
+            }
+
+            // --- News cache ---
+            getNewsCache() {
+                try {
+                    const raw = localStorage.getItem(CONFIG.NEWS_STORAGE_KEY);
+                    return raw ? JSON.parse(raw) : null;
+                } catch {
+                    return null;
+                }
+            }
+            saveNewsCache(articles) {
+                localStorage.setItem(CONFIG.NEWS_STORAGE_KEY, JSON.stringify({
+                    articles,
+                    fetchedAt: new Date().toISOString()
+                }));
+            }
+            removeNewsCache() {
+                localStorage.removeItem(CONFIG.NEWS_STORAGE_KEY);
+            }
+
+            // --- News API details ---
+            getApiConfig(key, service) {
+                try {
+                    const config = JSON.parse(localStorage.getItem(CONFIG.NEWS_DETAILS_KEY)) || {};
                     // For 'activeSource', just return the value
                     if (key === 'activeSource') {
-                        return config.activeSource || DEFAULT_NEWS_API;
+                        return config.activeSource || CONFIG.DEFAULT_NEWS_API;
                     }
                     // Otherwise, get details for the active source
-                    const activeSource = service || config.activeSource || DEFAULT_NEWS_API;
+                    const activeSource = service || config.activeSource || CONFIG.DEFAULT_NEWS_API;
                     if (typeof config === 'object' && config.hasOwnProperty(activeSource)) {
                         const details = config[activeSource];
                         return details[key];
@@ -243,23 +322,66 @@
                     return null;
                 }
                 return null;
-            },
-            set: (key, value, service) => {
+            }
+            setApiConfig(key, value, service) {
                 let config = {};
                 try {
-                    config = JSON.parse(localStorage.getItem(NEWS_DETAILS_KEY)) || {};
+                    config = JSON.parse(localStorage.getItem(CONFIG.NEWS_DETAILS_KEY)) || {};
                 } catch {}
                 if (key === 'activeSource') {
                     config.activeSource = value;
-                    localStorage.setItem(NEWS_DETAILS_KEY, JSON.stringify(config));
-                    return;
+                } else {
+                    const activeSource = service || config.activeSource || CONFIG.DEFAULT_NEWS_API;
+                    if (!config.hasOwnProperty(activeSource)) {
+                        config[activeSource] = {};
+                    }
+                    config[activeSource][key] = value;
                 }
-                const activeSource = service || config.activeSource || DEFAULT_NEWS_API;
-                if (!config.hasOwnProperty(activeSource)) {
-                    config[activeSource] = {};
+                localStorage.setItem(CONFIG.NEWS_DETAILS_KEY, JSON.stringify(config));
+            }
+            getSelectedNewsSource() {
+                return this.getApiConfig('activeSource');
+            }
+            setSelectedNewsSource(src) {
+                this.setApiConfig('activeSource', src);
+            }
+
+            // --- Proxy details ---
+            getProxyDetails() {
+                try {
+                    return JSON.parse(localStorage.getItem(CONFIG.PROXY_DETAILS_KEY)) || {};
+                } catch {
+                    return {};
                 }
-                config[activeSource][key] = value;
-                localStorage.setItem(NEWS_DETAILS_KEY, JSON.stringify(config));
+            }
+            getActiveProxyKey() {
+                const details = this.getProxyDetails();
+                return details.activeProxy || CONFIG.DEFAULT_PROXY_API;
+            }
+            setActiveProxy(proxy) {
+                localStorage.setItem(CONFIG.PROXY_DETAILS_KEY, JSON.stringify({ activeProxy: proxy }));
+            }
+        }
+
+        // Singleton instance — all state access goes through this.
+        const state = new StateManager();
+
+        // Backward-compatible facade over the state singleton.
+        // (Kept so existing callers don't break; new code should use `state` directly.)
+        const newsDetails = {
+            getSelectedNewsSource: () => {
+                return state.getSelectedNewsSource();
+            },
+            setSelectedNewsSource: src => {
+                if (newsApiAdapters.adapters[src]) {
+                    state.setSelectedNewsSource(src);
+                }
+            },
+            get: (key, service) => {
+                return state.getApiConfig(key, service);
+            },
+            set: (key, value, service) => {
+                state.setApiConfig(key, value, service);
             }
         };
 
@@ -279,15 +401,19 @@
             });
         }
 
+
+        /* ============================================================
+           PROXY ADAPTERS
+           ============================================================ */
+
         // --- Proxy adapters ---
         const proxyAdapters = {
             setActiveProxy: proxy => {
-                localStorage.setItem(PROXY_DETAILS_KEY, JSON.stringify({ activeProxy: proxy }));
+                state.setActiveProxy(proxy);
             },
             getActiveProxy: () => {
-                const proxyDetails = localStorage.getItem(PROXY_DETAILS_KEY) || '{}';
-                const activeProxy = JSON.parse(proxyDetails).activeProxy || DEFAULT_PROXY_API;
-                return proxyAdapters[activeProxy] || proxyAdapters[DEFAULT_PROXY_API] || proxyAdapters.none;
+                const activeProxy = state.getActiveProxyKey();
+                return proxyAdapters[activeProxy] || proxyAdapters[CONFIG.DEFAULT_PROXY_API] || proxyAdapters.none;
             },
 
             fetch: async (url) => {
@@ -305,12 +431,7 @@
                     return () => adapter.fetch(targetUrl);
                 }
 
-                const active = (function() {
-                    try {
-                        const pd = JSON.parse(localStorage.getItem(PROXY_DETAILS_KEY) || '{}') || {};
-                        return pd.activeProxy || DEFAULT_PROXY_API;
-                    } catch { return DEFAULT_PROXY_API; }
-                })();
+                const active = state.getActiveProxyKey();
 
                 const proxyKeys = Object.keys(proxyAdapters).filter(k => typeof proxyAdapters[k] === 'object');
                 // prefer active first, then remaining
@@ -389,12 +510,17 @@
             }
         };
 
+
+        /* ============================================================
+           NEWS API ADAPTERS
+           ============================================================ */
+
         // --- News API adapters ---
         const newsApiAdapters = {
             getAdapters: () => {
             },
             getActiveAdapter: () => {
-                return newsApiAdapters.adapters[newsDetails.get('activeSource') || DEFAULT_NEWS_API];
+                return newsApiAdapters.adapters[newsDetails.get('activeSource') || CONFIG.DEFAULT_NEWS_API];
             },
             adapters: {
                 'newsapi.org': {
@@ -544,15 +670,27 @@
             };
         }
 
+
+        /* ============================================================
+           UTILITIES
+           ============================================================ */
+
+        // --- Error payload helper ---
+        function getErrorPayload(errorMessage) {
+            return { errorMessage: String(errorMessage || '') };
+        }
+
+
+        /* ============================================================
+           FAVORITES MODULE
+           ============================================================ */
+
+        // --- Favorites storage (delegates to StateManager) ---
         function loadSites() {
-            try {
-                return JSON.parse(localStorage.getItem(SITES_STORAGE_KEY)) || [];
-            } catch {
-                return [];
-            }
+            return state.getFavorites();
         }
         function saveSites(sites) {
-            localStorage.setItem(SITES_STORAGE_KEY, JSON.stringify(sites));
+            state.saveFavorites(sites);
         }
 
         // --- Default Favicon ---
@@ -573,16 +711,11 @@
             return url
         }
 
-        // --- Error payload helper ---
-        function getErrorPayload(errorMessage) {
-            return { errorMessage: String(errorMessage || '') };
-        }
-
         // --- Render Grid ---
         async function renderGrid() {
             const grid = document.getElementById('favoritesGrid');
-            grid.innerHTML = '';
             const sites = loadSites();
+            const gridFragment = document.createDocumentFragment();
             for (let i = 0; i < sites.length; i++) {
                 const site = sites[i];
                 const cell = document.createElement('div');
@@ -668,9 +801,74 @@
                 editIcon.onclick = () => openEditModal(i, site);
                 cell.appendChild(editIcon);
 
-                grid.appendChild(cell);
+                gridFragment.appendChild(cell);
             }
+            grid.replaceChildren(gridFragment);
         }
+
+        // --- Modal Logic (Favorites) ---
+        function openEditModal(index, site) {
+            // Determine which icon type was previously selected
+            let selectedIconType = 'duck';
+            let selectedCustomUrl = '';
+            let hostname = '';
+            try { hostname = new URL(site.url).hostname; } catch {}
+            const googleIconUrl = hostname ? `http://www.google.com/s2/favicons?domain=${hostname}&sz=64` : '';
+            const duckIconUrl = hostname ? `https://icons.duckduckgo.com/ip3/${hostname}.ico` : '';
+            if (site.favicon === googleIconUrl) {
+                selectedIconType = 'google';
+            } else if (site.favicon === duckIconUrl) {
+                selectedIconType = 'duck';
+            } else if (site.favicon && site.favicon !== '') {
+                selectedIconType = 'custom';
+                selectedCustomUrl = site.favicon;
+            }
+            showFavoriteModal({
+                title: 'Edit Favorite',
+                name: site.name,
+                url: site.url,
+                selectedIconType,
+                selectedCustomUrl,
+                onSave: async (name, url, favicon) => {
+                    const sites = loadSites();
+                    sites[index].name = name;
+                    sites[index].url = url;
+                    sites[index].favicon = favicon || getDefaultFaviconUrl(url);
+                    saveSites(sites);
+                    await renderGrid();
+                },
+                onDelete: () => {
+                    const sites = loadSites();
+                    sites.splice(index, 1);
+                    saveSites(sites);
+                    renderGrid();
+                }
+            });
+        }
+
+        function openAddModal() {
+            showFavoriteModal({
+                title: 'Add Favorite',
+                name: '',
+                url: '',
+                selectedIconType: null,
+                selectedCustomUrl: '',
+                onSave: async (name, url, favicon) => {
+                    url = prependHttpSchemeIfNeeded(url);
+                    if (!name) name = url;
+                    favicon = favicon || getDefaultFaviconUrl(url);
+                    const sites = loadSites();
+                    sites.push({ name, url, favicon });
+                    saveSites(sites);
+                    await renderGrid();
+                }
+            });
+        }
+
+
+        /* ============================================================
+           NEWS MODULE
+           ============================================================ */
 
         // --- Global setSpinning for news refresh icon ---
         function setSpinning(spin) {
@@ -683,12 +881,10 @@
         }
 
         function loadNewsArticles() {
-            try {
-                const cached = JSON.parse(localStorage.getItem(NEWS_STORAGE_KEY));
-                if (cached && Array.isArray(cached.articles)) {
-                    return cached.articles;
-                }
-            } catch {}
+            const cached = state.getNewsCache();
+            if (cached && Array.isArray(cached.articles)) {
+                return cached.articles;
+            }
             return [];
         }
 
@@ -702,10 +898,7 @@
                 ? rawArticles
                 : adapter.parseResponse(rawArticles);
 
-            localStorage.setItem(NEWS_STORAGE_KEY, JSON.stringify({
-                articles,
-                fetchedAt: new Date().toISOString()
-            }));
+            state.saveNewsCache(articles);
 
             return articles;
         }
@@ -758,7 +951,7 @@
             }
 
             refreshIcon.onclick = () => {
-                localStorage.removeItem(NEWS_STORAGE_KEY);
+                state.removeNewsCache();
                 setSpinning(true);
                 fetchAndRenderNews(true);
             };
@@ -780,10 +973,7 @@
                         return;
                     }
 
-                    let cached = null;
-                    try {
-                        cached = JSON.parse(localStorage.getItem(NEWS_STORAGE_KEY));
-                    } catch {}
+                    const cached = state.getNewsCache();
                     let useCache = false;
                     if (!forceFetch && cached && cached.fetchedAt) {
                         const ageMs = Date.now() - new Date(cached.fetchedAt).getTime();
@@ -837,6 +1027,7 @@
                         return { display, tooltip };
                     }
 
+                    const rowFragment = document.createDocumentFragment();
                     articles.forEach(article => {
                         const rowLink = document.createElement('a');
                         rowLink.href = article.url || '#';
@@ -906,14 +1097,16 @@
                         rowLink.appendChild(img);
                         rowLink.appendChild(info);
 
-                        container.appendChild(rowLink);
+                        rowFragment.appendChild(rowLink);
                     });
 
-                    // Remove previous articles if any
-                        while (newsSection.children.length > 1) {
-                            newsSection.removeChild(newsSection.lastChild);
-                        }
-                        newsSection.appendChild(container);
+                    // Batch all article rows into the container in one update
+                    container.appendChild(rowFragment);
+
+                    // Remove previous articles if any (keep the section header),
+                    // replacing the section content in a single batched update
+                    const header = newsSection.firstElementChild;
+                    newsSection.replaceChildren(header, container);
                     }
 
                     function showInvalidNewsApiInterface(message) {
@@ -946,7 +1139,14 @@
                     });
 
                     if (useCache) {
-                        newsResolve(cached.articles);
+                        // Validate cached data is usable
+                        let cachedArticles = [];
+                        if (cached && Array.isArray(cached.articles)) {
+                            cachedArticles = cached.articles;
+                        } else {
+                            console.warn('News cache is corrupted or invalid, will attempt to fetch fresh data');
+                        }
+                        newsResolve(cachedArticles);
                     } else {
                         setSpinning(true);
                         const adapter = newsApiAdapters.getActiveAdapter();
@@ -980,10 +1180,20 @@
                     }
 
                     newsPromise.then(articles => {
+                        // Always stop the spinner, even if the resolved value
+                        // was null (error) or malformed (bad cache) data.
                         if (!Array.isArray(articles)) {
-                            // Always stop the spinner, even if the resolved value
-                            // was null (error) or malformed (bad cache) data.
                             setSpinning(false);
+                            return;
+                        }
+                        
+                        if (articles.length === 0) {
+                            // Show friendly message when no articles are available
+                            setSpinning(false);
+                            removeNewsFeedback();
+                            const emptyContainer = document.createElement('div');
+                            emptyContainer.innerHTML = `<div style="color:#888;margin-top:12px;text-align:center;">\n                                No news articles available at this time\n                            </div>`;
+                            newsSection.appendChild(emptyContainer);
                             return;
                         }
                         renderArticles(articles);
@@ -997,6 +1207,11 @@
 
             fetchAndRenderNews();
         }
+
+
+        /* ============================================================
+           MODALS MODULE
+           ============================================================ */
 
         // --- Favorite Site Modal ---
         function showFavoriteModal({ title, name, url, onSave, onDelete, selectedIconType, selectedCustomUrl }) {
@@ -1216,13 +1431,10 @@
 
             // Proxy dropdown
             const proxyKeys = Object.keys(proxyAdapters).filter(k => typeof proxyAdapters[k] === 'object');
-            let proxyDetails = {};
-            try {
-                proxyDetails = JSON.parse(localStorage.getItem(PROXY_DETAILS_KEY)) || {};
-            } catch {}
+            const proxyDetails = state.getProxyDetails();
             const selectedProxy = proxyAdapters[proxyDetails.activeProxy]
                 ? proxyDetails.activeProxy
-                : DEFAULT_PROXY_API;
+                : CONFIG.DEFAULT_PROXY_API;
             const proxyOptionsHtml = proxyKeys.map(proxy =>
                 `<option value="${proxy}"${proxy === selectedProxy ? ' selected' : ''}>${proxy}</option>`
             ).join('');
@@ -1299,65 +1511,7 @@
             document.getElementById('saveBtn').onclick = saveHandler;
         }
 
-        // --- Modal Logic ---
-        function openEditModal(index, site) {
-            // Determine which icon type was previously selected
-            let selectedIconType = 'duck';
-            let selectedCustomUrl = '';
-            let hostname = '';
-            try { hostname = new URL(site.url).hostname; } catch {}
-            const googleIconUrl = hostname ? `http://www.google.com/s2/favicons?domain=${hostname}&sz=64` : '';
-            const duckIconUrl = hostname ? `https://icons.duckduckgo.com/ip3/${hostname}.ico` : '';
-            if (site.favicon === googleIconUrl) {
-                selectedIconType = 'google';
-            } else if (site.favicon === duckIconUrl) {
-                selectedIconType = 'duck';
-            } else if (site.favicon && site.favicon !== '') {
-                selectedIconType = 'custom';
-                selectedCustomUrl = site.favicon;
-            }
-            showFavoriteModal({
-                title: 'Edit Favorite',
-                name: site.name,
-                url: site.url,
-                selectedIconType,
-                selectedCustomUrl,
-                onSave: async (name, url, favicon) => {
-                    const sites = loadSites();
-                    sites[index].name = name;
-                    sites[index].url = url;
-                    sites[index].favicon = favicon || getDefaultFaviconUrl(url);
-                    saveSites(sites);
-                    await renderGrid();
-                },
-                onDelete: () => {
-                    const sites = loadSites();
-                    sites.splice(index, 1);
-                    saveSites(sites);
-                    renderGrid();
-                }
-            });
-        }
-
-        function openAddModal() {
-            showFavoriteModal({
-                title: 'Add Favorite',
-                name: '',
-                url: '',
-                selectedIconType: null,
-                selectedCustomUrl: '',
-                onSave: async (name, url, favicon) => {
-                    url = prependHttpSchemeIfNeeded(url);
-                    if (!name) name = url;
-                    favicon = favicon || getDefaultFaviconUrl(url);
-                    const sites = loadSites();
-                    sites.push({ name, url, favicon });
-                    saveSites(sites);
-                    await renderGrid();
-                }
-            });
-        }
-
+        // --- Modal Logic (News API settings) ---
         function openNewsApiModal() {
             showNewsApiModal({
                 title: 'Set News API Key',
@@ -1368,12 +1522,58 @@
             });
         }
 
-        // --- Add Button ---
-        document.getElementById('addSiteBtn').onclick = openAddModal;
 
-        // --- Initial Render ---
-        renderGrid();
-        renderNews();
+        /* ============================================================
+           MODULE OBJECTS
+           ============================================================ */
+
+        // Conceptual grouping of related functionality. Function
+        // declarations are hoisted, so each function remains callable
+        // from anywhere; these objects document module boundaries and
+        // provide a namespaced entry point.
+        const FavoritesModule = {
+            loadSites,
+            saveSites,
+            getDefaultFaviconUrl,
+            prependHttpSchemeIfNeeded,
+            renderGrid,
+            openEditModal,
+            openAddModal,
+        };
+
+        const NewsModule = {
+            setSpinning,
+            loadNewsArticles,
+            saveNewsArticles,
+            renderNews,
+        };
+
+        const ModalModule = {
+            showFavoriteModal,
+            showNewsApiModal,
+            openNewsApiModal,
+        };
+
+        // Expose modules for console testing/debugging
+        window.__debug.modules = { FavoritesModule, NewsModule, ModalModule };
+
+
+        /* ============================================================
+           INITIALIZATION
+           ============================================================ */
+
+        // --- Bootstrap ---
+        function init() {
+            // Wire up UI actions
+            document.getElementById('addSiteBtn').onclick = openAddModal;
+
+            // Initial render
+            FavoritesModule.renderGrid();
+            NewsModule.renderNews();
+        }
+
+        init();
+    
     </script>
 </body>
 </html>
